@@ -6,27 +6,78 @@ export const COLORS = {
   noSailZoneActive: "rgba(239, 68, 68, 0.4)",
   noSailZoneBorder: "rgba(239, 68, 68, 0.5)",
   noSailZoneBorderActive: "rgba(239, 68, 68, 0.85)",
-  angleArc: "#3b82f6",
-  awsAngleArc: "#ef4444",
+  labelText: "#ffffff",
+  labelSeparator: "rgba(255, 255, 255, 0.8)",
+  subtitleText: "rgba(255, 255, 255, 0.9)",
+  statusText: "rgba(255, 255, 255, 0.95)",
+  statusPaused: "rgba(255, 193, 7, 0.95)",
+  textShadow: "rgba(0, 0, 0, 0.7)",
+  boatFallback: "#000000",
+  gust: "#fbbf24",
+  lull: "#06b6d4",
+  sliderTrack: "rgba(255, 255, 255, 0.2)",
 } as const;
 
+export const FONT_FAMILY = "system-ui, sans-serif";
+
 export const CANVAS_CONFIG = {
-  scale: 15, // pixels per knot
-  boatFrontOffset: 40, // pixels from center to front of boat
-  dragHandleRadius: 20, // hit detection radius for drag handles
-  arrowLength: 15, // arrowhead size
-  angleArcRadius: 60,
+  pxPerKnot: 15,
+  bowOffset: 40,
+  hitRadius: 20,
+  arrowLength: 15,
   angleBetweenArrowsRadius: 48,
   angleBetweenAWSArrowsRadius: 26,
+  boatHalfWidth: 25,
+  boatHalfLength: 45,
+  boatImageHeight: 80,
+  clickTolerance: 5,
+  dragThreshold: 2,
 } as const;
 
 export const WIND_LIMITS = {
   minSpeed: 0.1,
   maxSpeed: 30,
+  step: 0.1,
+} as const;
+
+export const BOAT_LIMITS = {
+  minSpeed: 0,
+  maxSpeed: 30,
+  zeroThreshold: 0.1,
+  minSpeedForHeadingChange: 3,
 } as const;
 
 export const ZOOM_LIMITS = {
   min: 0.5,
   max: 3,
   step: 0.25,
+  default: 1,
 } as const;
+
+export const NO_GO_ANGLE = 45;
+
+export const DEFAULT_WIND_STATE = {
+  trueWindSpeed: 12,
+  trueWindAngle: 90,
+  boatSpeed: 6,
+  boatDirection: 0,
+} as const;
+
+export const DEFAULT_SETTINGS = {
+  coupledMode: false,
+  autoHeadUpGust: true,
+  autoHeadUpLull: true,
+  gustSpeed: 10,
+  lullSpeed: 5,
+} as const;
+
+export const WIND_EVENT_SPEED_LIMITS = {
+  min: 5,
+  max: 25,
+  step: 0.5,
+} as const;
+
+/** Boat speed change relative to the wind event magnitude. */
+export const BOAT_SPEED_RESPONSE = 0.4;
+
+export const DESKTOP_MEDIA_QUERY = "(min-width: 1024px)";

@@ -7,9 +7,15 @@ import prettier from "eslint-plugin-prettier";
 import prettierConfig from "eslint-config-prettier";
 
 export default tseslint.config(
-  { ignores: ["dist", "node_modules"] },
+  { ignores: ["dist", "node_modules", "coverage"] },
   {
-    extends: [js.configs.recommended, ...tseslint.configs.recommended],
+    extends: [
+      js.configs.recommended,
+      ...tseslint.configs.recommended,
+      react.configs.flat.recommended,
+      react.configs.flat["jsx-runtime"],
+      prettierConfig,
+    ],
     files: ["**/*.{ts,tsx}"],
     languageOptions: {
       ecmaVersion: 2020,
@@ -21,25 +27,22 @@ export default tseslint.config(
     },
     settings: {
       react: {
-        version: "detect",
+        version: "19.3", // "detect" crashes eslint-plugin-react 7.x on ESLint 10
       },
     },
     plugins: {
       "react-hooks": reactHooks,
-      react,
       prettier,
     },
     rules: {
-      // React Hooks rules
       ...reactHooks.configs.recommended.rules,
 
-      // React rules
-      "react/prop-types": "off", // Using TypeScript for prop validation
-      "react/react-in-jsx-scope": "off", // Not needed in React 17+
+      // TypeScript covers prop validation
+      "react/prop-types": "off",
 
-      // TypeScript rules - align with coding guidelines
-      "@typescript-eslint/consistent-type-definitions": ["error", "type"], // Prefer type over interface
-      "@typescript-eslint/no-explicit-any": "error", // Avoid any type
+      // Coding guidelines: prefer type over interface, never any
+      "@typescript-eslint/consistent-type-definitions": ["error", "type"],
+      "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-unused-vars": [
         "error",
         {
@@ -47,16 +50,28 @@ export default tseslint.config(
           varsIgnorePattern: "^_",
         },
       ],
+      "no-shadow": "off",
+      "@typescript-eslint/no-shadow": "error",
+      "no-magic-numbers": "off",
+      "@typescript-eslint/no-magic-numbers": [
+        "warn",
+        {
+          ignore: [-1, 0, 0.5, 1, 2],
+          ignoreArrayIndexes: true,
+          ignoreDefaultValues: true,
+          ignoreEnums: true,
+          ignoreNumericLiteralTypes: true,
+          ignoreReadonlyClassProperties: true,
+          ignoreTypeIndexes: true,
+        },
+      ],
 
-      // Prettier integration
       "prettier/prettier": "error",
 
-      // General code quality
       "no-console": ["warn", { allow: ["warn", "error"] }],
       eqeqeq: ["error", "always"],
 
-      // Allow function declarations to be used before defined in React components
-      // This is a common pattern for helper functions within components
+      // Helper functions declared below their use inside components are fine
       "@typescript-eslint/no-use-before-define": [
         "error",
         {
@@ -68,19 +83,13 @@ export default tseslint.config(
         },
       ],
 
-      // Disable exhaustive-deps warning for functions defined in component body
-      // These are helper functions that don't need to be in the dependency array
-      "react-hooks/exhaustive-deps": [
-        "error",
-        {
-          enableDangerousAutofixThisMayCauseInfiniteLoops: false,
-        },
-      ],
-
-      // Disable react-compiler rules (from react-hooks plugin)
-      // React Compiler enforces function hoisting, but we prefer to keep helper functions
-      // near where they're used for readability
-      "react-compiler/react-compiler": "off",
+      "react-hooks/exhaustive-deps": "error",
+    },
+  },
+  {
+    files: ["**/*.test.{ts,tsx}", "src/constants/**"],
+    rules: {
+      "@typescript-eslint/no-magic-numbers": "off",
     },
   }
 );
