@@ -19,7 +19,7 @@ Pre-commit hook runs `pnpm exec lint-staged`.
 
 ## Tech Stack
 
-React 19, TypeScript, Jotai, Vite 6, Tailwind CSS 3, Canvas 2D, Vitest (+ jsdom and Testing Library for hooks/components).
+React 19, TypeScript 7 (`tsc`; `typescript` is aliased to `@typescript/typescript6` because typescript-eslint needs the TS 6 API), Jotai, Vite 8, Tailwind CSS 4 (CSS-first config in `src/index.css`), Canvas 2D, Vitest (+ jsdom and Testing Library for hooks/components).
 
 ## Defaults
 
