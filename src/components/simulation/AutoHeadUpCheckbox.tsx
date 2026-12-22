@@ -23,7 +23,7 @@ export function AutoHeadUpCheckbox({ kind }: Props) {
         checked={checked}
         onChange={(e) => setChecked(e.target.checked)}
         disabled={disabled}
-        className={`w-5 h-5 bg-white/10 border-2 rounded focus:ring-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${WIND_EVENT_STYLES[kind].checkbox}`}
+        className={`w-5 h-5 bg-white/10 border-2 rounded-sm focus:ring-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${WIND_EVENT_STYLES[kind].checkbox}`}
         data-testid={`${kind}-auto-head-up-checkbox`}
       />
       <span className="text-white font-medium select-none">

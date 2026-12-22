@@ -53,7 +53,7 @@ export function NumberField({
         min={min}
         max={max}
         step={step}
-        className="w-full px-3 py-2 bg-white/10 border-2 border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-white/50"
+        className="w-full px-3 py-2 bg-white/10 border-2 border-white/20 rounded-lg text-white focus:outline-hidden focus:ring-2 focus:ring-white/50"
         data-testid={testId}
       />
     </div>

@@ -27,7 +27,7 @@ export default tseslint.config(
     },
     settings: {
       react: {
-        version: "detect",
+        version: "19.3", // "detect" crashes eslint-plugin-react 7.x on ESLint 10
       },
     },
     plugins: {
