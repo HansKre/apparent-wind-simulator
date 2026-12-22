@@ -26,7 +26,7 @@ export function SimulationButtons({ onOpenSettings }: Props) {
 
   return (
     <div
-      className="absolute bottom-4 left-4 flex gap-2"
+      className="absolute top-4 left-4 flex gap-2"
       data-testid="simulation-buttons"
     >
       <button
