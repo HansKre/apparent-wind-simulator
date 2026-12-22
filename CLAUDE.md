@@ -1,267 +1,102 @@
 # Apparent Wind Simulator
 
-An interactive web application for visualizing and calculating apparent wind in sailing. This educational tool helps sailors understand the relationship between true wind, boat speed, and the resulting apparent wind.
+Interactive canvas app that visualizes the sailing wind triangle (true wind, induced wind, apparent wind) and simulates gusts and lulls.
 
-## 🌊 Overview
-
-The Apparent Wind Simulator provides a real-time, interactive visualization of wind vectors in sailing. Users can drag arrows to adjust wind speed and direction, instantly seeing how changes affect the apparent wind calculation.
-
-## ✨ Features
-
-- **Interactive Drag Controls**: Drag the blue (true wind) or green (induced wind) arrow endpoints to adjust both speed and angle
-- **Real-time Calculations**: Apparent wind speed and angle update instantly using physics formulas
-- **Visual Feedback**:
-  - Angle arcs display during dragging
-  - Glow effects highlight the arrow being manipulated
-  - Live speed and angle values shown on arrows
-- **Responsive Design**: Works beautifully on desktop, tablet, and mobile devices
-- **Modern UI**: Glassmorphism design with ocean-themed gradient background
-- **Accurate Physics**: Implements standard sailing wind triangle formulas
-
-## 🧮 Mathematical Formulas
-
-The app uses these standard sailing physics formulas:
-
-### Apparent Wind Speed (AWS)
-
-```
-AWS = √((W cos α + V)² + (W sin α)²)
-```
-
-### Apparent Wind Angle (AWA)
-
-```
-AWA = atan2(W sin α, W cos α + V)
-```
-
-### Symbols
-
-- **W**: True Wind Speed (TWS) in knots
-- **V**: Boat Speed (SOG) in knots
-- **α**: The angle between the boat's course and the true wind, in radians (TWA)
-- **atan2(y, x)**: Programming function that calculates angle in degrees from X and Y components
-
-## 🎨 Design Elements
-
-### Color Scheme
-
-- **Blue (#3b82f6)**: True Wind vector
-- **Green (#10b981)**: Induced Wind vector (opposite to boat direction)
-- **Red (#ef4444)**: Apparent Wind vector (calculated)
-- **Black**: Boat icon
-- **Ocean gradient**: Background with blues (#0c4a6e → #0ea5e9 → #38bdf8)
-
-### Visual Components
-
-- **Arrows**: Wind vectors with arrowheads and drag handles
-- **Boat Icon**: Simple sailboat shape that indicates boat direction
-- **Data Panels**: Glassmorphism cards displaying wind values
-- **Instructions**: Helpful overlay explaining interaction
-
-## 🛠️ Tech Stack
-
-- **Framework**: React 18.3.1
-- **Language**: TypeScript 5.7.2
-- **Build Tool**: Vite 6.0.3
-- **Styling**: Tailwind CSS 3.4.17
-- **Graphics**: HTML5 Canvas API for vector visualization
-- **Package Manager**: npm
-
-## 📁 Project Structure
-
-```
-apparent-wind-simulator/
-├── src/
-│   ├── components/
-│   │   └── WindSimulator.tsx    # Main interactive canvas component
-│   ├── utils/
-│   │   └── windCalculations.ts  # Physics calculations and helpers
-│   ├── App.tsx                  # Root component with layout
-│   ├── main.tsx                 # React entry point
-│   └── index.css                # Global styles and Tailwind
-├── public/                      # Static assets
-├── design.png                   # Original design reference
-├── formulae.png                 # Mathematical formulas reference
-├── index.html                   # HTML entry point
-├── package.json                 # Dependencies
-├── tailwind.config.js           # Tailwind configuration
-├── tsconfig.json                # TypeScript configuration
-├── vite.config.ts               # Vite configuration
-└── CLAUDE.md                    # This file
-```
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Node.js 18+
-- npm or yarn
-
-### Installation
-
-1. Install dependencies:
+## Commands
 
 ```bash
-npm install
+pnpm install
+pnpm dev            # http://localhost:5173
+pnpm build          # tsc + vite build (adds a CSP meta tag)
+pnpm preview
+pnpm test:run       # vitest
+pnpm lint           # eslint, --max-warnings 0
+pnpm typecheck
+pnpm format:check
 ```
 
-2. Start the development server:
+Pre-commit hook runs `pnpm exec lint-staged`.
 
-```bash
-npm run dev
+## Tech Stack
+
+React 19, TypeScript, Jotai, Vite 6, Tailwind CSS 3, Canvas 2D, Vitest (+ jsdom and Testing Library for hooks/components).
+
+## Defaults
+
+- TWS 12 kt at 90° (from the right), boat speed 6 kt heading 0° (up)
+- Resulting AWS ≈ 13.4 kt, AWA ≈ 63°
+- Coupled mode off, auto head-up on for gust and lull, gust 10 kt, lull 5 kt, zoom 100%
+
+## Project Structure
+
+```
+src/
+├── assets/boat.svg              # Boat image (imported, works under a base path)
+├── constants/windSimulator.ts   # Colors, canvas config, limits, defaults
+├── state/                       # Jotai atoms
+│   ├── windAtoms.ts             # TWS/TWA, boat speed/heading, boat offset, zoom, derived apparent wind
+│   ├── settingsAtoms.ts         # Persisted: coupled mode, auto head-up (gust/lull), simulation config
+│   ├── simulationAtoms.ts       # Running simulation, pause, speed multiplier, phase, gust/lull speeds
+│   ├── actions.ts               # Write-only atoms: start/cancel simulation, reset, zoom, TWS step
+│   └── persistentAtom.ts        # Safe localStorage atom (try/catch + validation)
+├── utils/
+│   ├── windCalculations.ts      # Polar/cartesian, angle helpers, apparent wind, formatting, point of sail
+│   ├── vectorCalculations.ts    # Single source of wind-triangle geometry (canvas px) + bow angles
+│   ├── simulationTimeline.ts    # Pure phase/multiplier timeline for a simulation
+│   ├── simulationConfig.ts      # Config type, defaults, field metadata, sanitizer
+│   ├── headingSolver.ts         # Heading that keeps 45° apparent wind angle
+│   ├── windEvent.ts             # Gust/lull definitions and per-frame state
+│   ├── easing.ts
+│   ├── canvasDrawing.ts         # Draw primitives with label collision avoidance
+│   └── renderScene.ts           # Draws the full scene from a SceneState
+├── hooks/                       # useCanvasSize, useCanvasRenderer, useDragInteraction, useRepeatAction, useBoatImage, useMediaQuery
+└── components/
+    ├── WindSimulator.tsx        # Layout only
+    ├── canvas/                  # CanvasStage, TWS/zoom/speed controls, mobile simulation buttons, sr-only readout
+    ├── simulation/              # WindEventPanel (gust|lull), SpeedSlider, AutoHeadUpCheckbox, CoupledModeToggle, reset
+    ├── config/                  # Timing config panel, NumberField, dialog, inline toggle
+    ├── layout/                  # Header, Footer, DesktopSidebar, MobileSimulationModal
+    ├── shared/                  # Modal, ModalHeader, GlassButton
+    └── icons/
 ```
 
-3. Open your browser to `http://localhost:5173/`
+## Key Concepts
 
-### Build for Production
+### Coordinate systems
 
-```bash
-npm run build
-```
+- Canvas: origin top-left, y down. Rendering accounts for `devicePixelRatio`.
+- Compass angles: 0° = up, 90° = right, clockwise.
+- Induced wind vector points along the boat heading towards the bow; apparent wind = true + induced vector.
+- 15 px per knot × zoom. Bow is 40 px × zoom ahead of the boat center.
 
-The optimized build will be in the `dist/` directory.
+### Interaction
 
-### Preview Production Build
+- Pointer events (mouse, touch, pen) with pointer capture.
+- TWS/IWS handles: 20 px hit radius. Cursor is `grab` over handles, `move` elsewhere (boat pan).
+- IWS drag: below 3 kt only the length changes; once it hits ~0 kt it stays 0 for that drag.
+- Two pointers: pinch zoom (0.5×–3×) and pan.
+- Click on canvas (< 5 px movement) toggles pause while a simulation runs.
+- While a simulation runs, handle drags and TWS +/- are ignored.
 
-```bash
-npm run preview
-```
+### Simulation
 
-## 🎮 How to Use
+- Only one simulation (gust or lull) at a time. Values are captured at start and restored at the end.
+- Timeline phases are contiguous; wind decay starts after both wind and boat speed peaked. Boat speed decay starts after 20% of the wind decay.
+- Boat speed changes by 40% of the gust/lull magnitude.
+- Timing uses `requestAnimationFrame` timestamps; 0.5× speed and pause scale elapsed time.
+- Reset cancels a running simulation (no restore) and resets all values and settings.
 
-1. **Initial State**: The app loads with default values:
-   - True Wind: 10 knots at 90° (horizontal right)
-   - Boat Speed: 10 knots at 180° (downward)
-   - Apparent Wind: Calculated automatically (14.1 knots at 135°)
+### Persistence
 
-2. **Drag to Adjust**:
-   - Click and drag the **blue circle** at the end of the true wind arrow to change true wind speed and direction
-   - Click and drag the **green circle** at the end of the induced wind arrow to change boat speed and direction
-   - The **red arrow** (apparent wind) updates automatically
+localStorage keys (prefix `apparent-wind-simulator:`): `coupled-mode`, `auto-head-up-gust`, `auto-head-up-lull`, `simulation-config`. Corrupt or invalid values fall back to defaults. Older un-prefixed keys are ignored.
 
-3. **Visual Feedback**:
-   - While dragging, see the angle arc from the center point
-   - Arrow glows and gets thicker during interaction
-   - Speed and angle values update in real-time in the side panels
+### Security
 
-4. **Responsive**:
-   - On desktop: Canvas and data panels side-by-side
-   - On mobile/tablet: Stacked vertically for optimal viewing
+Static app, no network calls. Production build adds a CSP meta tag (see `vite.config.ts`); dev server has none because Vite injects inline scripts.
 
-## 🔧 Component Details
+## Known Issues / Limitations
 
-### WindSimulator Component (`src/components/WindSimulator.tsx`)
-
-Main interactive component with:
-
-- Canvas rendering with requestAnimationFrame updates
-- Mouse event handlers for drag interactions
-- State management for wind vectors
-- Responsive canvas sizing
-- Real-time calculation integration
-
-Key functions:
-
-- `drawBoat()`: Renders sailboat icon
-- `drawArrow()`: Renders wind vector arrows with labels
-- `drawAngleArc()`: Shows angle indicator during drag
-- `handleMouseDown/Move/Up()`: Drag interaction logic
-
-### Wind Calculations (`src/utils/windCalculations.ts`)
-
-Utility functions including:
-
-- `calculateApparentWind()`: Core physics calculation
-- `polarToCartesian()`: Convert speed/angle to x/y coordinates
-- `cartesianToPolar()`: Convert x/y coordinates to speed/angle
-- `normalizeAngle()`: Keep angles in 0-360° range
-- `formatSpeed()` / `formatAngle()`: Display formatting
-
-## 🧪 Testing
-
-The app has been tested with Playwright MCP to ensure:
-
-- ✅ Canvas renders correctly
-- ✅ Initial wind values display properly (10.0 knots true wind, 10.0 knots boat speed, 14.1 knots apparent wind)
-- ✅ Mathematical calculations are accurate
-- ✅ Responsive design works on mobile (375x667) and desktop (1200x800)
-- ✅ Interactive elements are accessible
-- ✅ Data panels update correctly
-
-## 🎯 Key Features Explained
-
-### Drag Interaction
-
-The drag system works by:
-
-1. Detecting mouse down on arrow endpoint circles
-2. Tracking mouse position during movement
-3. Converting screen coordinates to polar (speed, angle)
-4. Clamping speed to reasonable values (0.1 - 30 knots)
-5. Updating state triggers re-render
-
-### Coordinate Systems
-
-- **Canvas coordinates**: Origin at top-left
-- **Wind angles**: 0° = North (up), 90° = East (right), 180° = South (down), 270° = West (left)
-- **Induced wind**: Points opposite to boat direction (boat going south = induced wind north)
-
-### Performance Optimizations
-
-- Canvas cleared and redrawn only when state changes
-- Debounced resize handler
-- Efficient event listeners with cleanup
-- Memoization could be added for heavy calculations
-
-## 🌟 Future Enhancements
-
-Potential improvements:
-
-- [ ] Add touch support for mobile drag
-- [ ] Preset scenarios (upwind, downwind, reaching)
-- [ ] Export/share configurations
-- [ ] Animation when values change
-- [ ] Wind rose compass overlay
-- [ ] Multiple boat vectors
-- [ ] Historical tracking of adjustments
-- [ ] Leeway angle calculations
-- [ ] True wind angle relative to north option
-
-## 📝 Development Notes
-
-### Canvas Rendering
-
-- Canvas size updates on window resize
-- Scaling factor (15px per knot) provides good visualization
-- Arrow endpoints have hit detection radius of 20px for easier dragging
-
-### State Management
-
-- Simple useState hooks for wind values
-- Drag state tracks current interaction
-- Apparent wind computed on every render (could be memoized)
-
-### Styling Approach
-
-- Tailwind utility classes for consistent design
-- Custom glassmorphism utilities in index.css
-- Ocean-themed color palette from tailwind.config.js
-- Responsive breakpoints: mobile-first, then lg: for desktop
-
-## 🐛 Known Issues
-
-None at this time. The app has been thoroughly tested and is working as expected.
-
-## 📄 License
-
-This project is open source and available for educational purposes.
-
-## 🙏 Acknowledgments
-
-- Design inspired by classic sailing wind triangle diagrams
-- Mathematical formulas from standard sailing navigation references
-- Built with modern React and TypeScript best practices
-
----
-
-**Built with ❤️ for sailors and wind enthusiasts**
+- Heading smoothing during auto head-up is per frame, so it is slightly frame-rate dependent.
+- Auto head-up always targets apparent wind on the starboard side (+45°).
+- `boat.svg` contains Inkscape metadata and a second unused boat; only the left boat is drawn.
+- No end-to-end tests; canvas rendering is verified manually.

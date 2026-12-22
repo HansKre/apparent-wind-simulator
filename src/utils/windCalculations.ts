@@ -11,72 +11,46 @@
  * - α: The angle between the boat's course and the true wind, in radians (TWA)
  */
 
+const FULL_CIRCLE = 360;
+const HALF_CIRCLE = 180;
+
 export type Vector2D = {
   x: number;
   y: number;
 };
 
-export type WindData = {
-  trueWindSpeed: number; // W in knots
-  trueWindAngle: number; // α in degrees
-  boatSpeed: number; // V in knots
-  boatDirection: number; // Boat heading in degrees
-  apparentWindSpeed: number; // AWS in knots
-  apparentWindAngle: number; // AWA in degrees
+export type Polar = {
+  speed: number;
+  angle: number;
 };
 
-/**
- * Convert degrees to radians
- */
 export function degToRad(degrees: number): number {
-  return (degrees * Math.PI) / 180;
+  return (degrees * Math.PI) / HALF_CIRCLE;
 }
 
-/**
- * Convert radians to degrees
- */
 export function radToDeg(radians: number): number {
-  return (radians * 180) / Math.PI;
+  return (radians * HALF_CIRCLE) / Math.PI;
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
 }
 
 /**
  * Normalize angle to 0-360 range
  */
 export function normalizeAngle(angle: number): number {
-  let normalized = angle % 360;
-  if (normalized < 0) normalized += 360;
+  let normalized = angle % FULL_CIRCLE;
+  if (normalized < 0) normalized += FULL_CIRCLE;
   return normalized;
 }
 
 /**
- * Calculate apparent wind speed and angle
+ * Signed shortest difference `to - from` in degrees, in the range (-180, 180]
  */
-export function calculateApparentWind(
-  trueWindSpeed: number,
-  trueWindAngle: number,
-  boatSpeed: number
-): { speed: number; angle: number } {
-  // Convert angle to radians
-  const alpha = degToRad(trueWindAngle);
-
-  // Calculate apparent wind speed using the formula:
-  // AWS = √((W cos α + V)² + (W sin α)²)
-  const apparentWindSpeed = Math.sqrt(
-    Math.pow(trueWindSpeed * Math.cos(alpha) + boatSpeed, 2) +
-      Math.pow(trueWindSpeed * Math.sin(alpha), 2)
-  );
-
-  // Calculate apparent wind angle using atan2:
-  // AWA = atan2(W sin α, W cos α + V)
-  const apparentWindAngle = Math.atan2(
-    trueWindSpeed * Math.sin(alpha),
-    trueWindSpeed * Math.cos(alpha) + boatSpeed
-  );
-
-  return {
-    speed: apparentWindSpeed,
-    angle: radToDeg(apparentWindAngle),
-  };
+export function signedAngleDiff(from: number, to: number): number {
+  const diff = normalizeAngle(to - from);
+  return diff > HALF_CIRCLE ? diff - FULL_CIRCLE : diff;
 }
 
 /**
@@ -95,91 +69,63 @@ export function polarToCartesian(speed: number, angleDeg: number): Vector2D {
  * Convert Cartesian coordinates to polar (speed, angle)
  * Returns angle in degrees, measured clockwise from north (0°)
  */
-export function cartesianToPolar(
-  x: number,
-  y: number
-): { speed: number; angle: number } {
-  const speed = Math.sqrt(x * x + y * y);
-  const angleRad = Math.atan2(x, -y);
-  const angle = normalizeAngle(radToDeg(angleRad));
-
+export function cartesianToPolar(x: number, y: number): Polar {
+  const speed = Math.hypot(x, y);
+  const angle = normalizeAngle(radToDeg(Math.atan2(x, -y)));
   return { speed, angle };
 }
 
 /**
- * Calculate distance between two points
+ * Apparent wind = true wind vector + induced wind vector
  */
+export function apparentWindVector(
+  trueWindSpeed: number,
+  trueWindAngle: number,
+  boatSpeed: number,
+  boatDirection: number
+): Polar {
+  const trueWind = polarToCartesian(trueWindSpeed, trueWindAngle);
+  const inducedWind = polarToCartesian(boatSpeed, boatDirection);
+  return cartesianToPolar(
+    trueWind.x + inducedWind.x,
+    trueWind.y + inducedWind.y
+  );
+}
+
 export function distance(
   x1: number,
   y1: number,
   x2: number,
   y2: number
 ): number {
-  return Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2));
+  return Math.hypot(x2 - x1, y2 - y1);
 }
 
-/**
- * Format speed for display
- */
 export function formatSpeed(speed: number): string {
   return speed.toFixed(1);
 }
 
-/**
- * Format angle for display
- */
 export function formatAngle(angle: number): string {
-  return Math.round(normalizeAngle(angle)).toString();
-}
-
-/**
- * Get wind direction abbreviation from angle (N, NE, E, SE, S, SW, W, NW)
- */
-export function getWindDirectionAbbr(angle: number): string {
-  const normalized = normalizeAngle(angle);
-  const directions = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-  const index = Math.round(normalized / 45) % 8;
-  return directions[index];
+  return normalizeAngle(Math.round(angle)).toString();
 }
 
 export type PointOfSail = {
-  en: string;
-  de: string;
   label: string;
 };
 
+const POINTS_OF_SAIL: ReadonlyArray<{ maxAngle: number; label: string }> = [
+  { maxAngle: 45, label: "Headwind / Im Wind" },
+  { maxAngle: 75, label: "Close-hauled / Am Wind" },
+  { maxAngle: 105, label: "Beam reach / Halber Wind" },
+  { maxAngle: 155, label: "Broad reach / Raumer Wind" },
+  { maxAngle: Infinity, label: "Running / Vor dem Wind" },
+];
+
 /**
- * Get nautical point of sail (Segelkurs) based on relative wind angle (0° to 180°)
+ * Get nautical point of sail (Segelkurs) based on relative wind angle
  */
 export function getPointOfSail(relativeAngleDeg: number): PointOfSail {
-  let angle = Math.abs(normalizeAngle(relativeAngleDeg));
-  if (angle > 180) angle = 360 - angle;
-
-  if (angle < 45) {
-    return { en: "Headwind", de: "Im Wind", label: "Headwind / Im Wind" };
-  } else if (angle < 75) {
-    return {
-      en: "Close-hauled",
-      de: "Am Wind",
-      label: "Close-hauled / Am Wind",
-    };
-  } else if (angle < 105) {
-    return {
-      en: "Beam reach",
-      de: "Halber Wind",
-      label: "Beam reach / Halber Wind",
-    };
-  } else if (angle < 155) {
-    return {
-      en: "Broad reach",
-      de: "Raumer Wind",
-      label: "Broad reach / Raumer Wind",
-    };
-  } else {
-    return {
-      en: "Running",
-      de: "Vor dem Wind",
-      label: "Running / Vor dem Wind",
-    };
-  }
+  const angle = Math.abs(signedAngleDiff(0, relativeAngleDeg));
+  const match = POINTS_OF_SAIL.find((p) => angle < p.maxAngle);
+  return { label: match ? match.label : POINTS_OF_SAIL[0].label };
 }

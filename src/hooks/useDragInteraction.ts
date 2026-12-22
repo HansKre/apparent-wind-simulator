@@ -1,455 +1,280 @@
-import { useState } from "react";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { PointerEvent, useRef, useState } from "react";
+import {
+  BOAT_LIMITS,
+  CANVAS_CONFIG,
+  WIND_LIMITS,
+  ZOOM_LIMITS,
+} from "../constants/windSimulator";
+import { togglePauseAtom } from "../state/actions";
+import { coupledModeAtom } from "../state/settingsAtoms";
+import { isSimulatingAtom } from "../state/simulationAtoms";
+import {
+  boatDirectionAtom,
+  boatOffsetAtom,
+  boatSpeedAtom,
+  trueWindAngleAtom,
+  trueWindSpeedAtom,
+  zoomLevelAtom,
+} from "../state/windAtoms";
+import { DragTarget } from "../utils/renderScene";
+import {
+  calculateBow,
+  calculateVectorEndpoints,
+  pixelsPerKnot,
+} from "../utils/vectorCalculations";
 import {
   cartesianToPolar,
+  clamp,
   distance,
   normalizeAngle,
-  polarToCartesian,
+  Vector2D,
 } from "../utils/windCalculations";
 
-type DragState = {
-  isDragging: boolean;
-  dragType: "trueWind" | "inducedWind" | "boat" | null;
-  startX: number;
-  startY: number;
-  startBoatDirection?: number;
-  startBoatSpeed?: number;
-  startBoatOffsetX?: number;
-  startBoatOffsetY?: number;
-  hasReachedZero?: boolean;
-  coupledRatio?: number;
+type DragSession = {
+  target: DragTarget;
+  start: Vector2D;
+  startOffset: Vector2D;
+  coupledRatio: number;
+  hasReachedZero: boolean;
+  moved: boolean;
 };
 
-type PinchState = {
-  isPinching: boolean;
+type PinchSession = {
   initialDistance: number;
   initialZoom: number;
-  lastPanX?: number;
-  lastPanY?: number;
+  lastMidpoint: Vector2D;
 };
 
-type UseDragInteractionProps = {
-  canvasRef: React.RefObject<HTMLCanvasElement>;
-  centerX: number;
-  centerY: number;
-  boatX: number;
-  boatY: number;
-  scale: number;
-  zoomLevel: number;
-  boatDirection: number;
-  boatSpeed: number;
-  trueWindSpeed: number;
-  trueWindAngle: number;
-  coupledMode: boolean;
-  setTrueWindSpeed: (speed: number) => void;
-  setTrueWindAngle: (angle: number) => void;
-  setBoatSpeed: (speed: number) => void;
-  setBoatDirection: (direction: number) => void;
-  setBoatOffsetX: (offset: number | ((prev: number) => number)) => void;
-  setBoatOffsetY: (offset: number | ((prev: number) => number)) => void;
-  setZoomLevel: (zoom: number | ((prev: number) => number)) => void;
+export type CanvasCursor = "grab" | "grabbing" | "move";
+
+type Props = {
+  center: Vector2D;
 };
 
-export function useDragInteraction({
-  canvasRef,
-  centerX,
-  centerY,
-  boatX,
-  boatY,
-  scale,
-  zoomLevel,
-  boatDirection,
-  boatSpeed,
-  trueWindSpeed,
-  trueWindAngle,
-  coupledMode,
-  setTrueWindSpeed,
-  setTrueWindAngle,
-  setBoatSpeed,
-  setBoatDirection,
-  setBoatOffsetX,
-  setBoatOffsetY,
-  setZoomLevel,
-}: UseDragInteractionProps) {
-  const [dragState, setDragState] = useState<DragState>({
-    isDragging: false,
-    dragType: null,
-    startX: 0,
-    startY: 0,
-  });
+function midpoint(a: Vector2D, b: Vector2D): Vector2D {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
 
-  const [pinchState, setPinchState] = useState<PinchState>({
-    isPinching: false,
-    initialDistance: 0,
-    initialZoom: 1,
-  });
+export function useDragInteraction({ center }: Props) {
+  const [trueWindSpeed, setTrueWindSpeed] = useAtom(trueWindSpeedAtom);
+  const [trueWindAngle, setTrueWindAngle] = useAtom(trueWindAngleAtom);
+  const [boatSpeed, setBoatSpeed] = useAtom(boatSpeedAtom);
+  const [boatDirection, setBoatDirection] = useAtom(boatDirectionAtom);
+  const [boatOffset, setBoatOffset] = useAtom(boatOffsetAtom);
+  const [zoomLevel, setZoomLevel] = useAtom(zoomLevelAtom);
+  const coupledMode = useAtomValue(coupledModeAtom);
+  const isSimulating = useAtomValue(isSimulatingAtom);
+  const togglePause = useSetAtom(togglePauseAtom);
 
-  const [isHoveringHandle, setIsHoveringHandle] = useState(false);
+  const pointersRef = useRef(new Map<number, Vector2D>());
+  const dragRef = useRef<DragSession | null>(null);
+  const pinchRef = useRef<PinchSession | null>(null);
+  const [dragTarget, setDragTarget] = useState<DragTarget | null>(null);
+  const [isOverHandle, setIsOverHandle] = useState(false);
 
-  // Helper function to calculate distance between two touch points
-  function getTouchDistance(touch1: React.Touch, touch2: React.Touch): number {
-    const dx = touch1.clientX - touch2.clientX;
-    const dy = touch1.clientY - touch2.clientY;
-    return Math.sqrt(dx * dx + dy * dy);
+  const boat = { x: center.x + boatOffset.x, y: center.y + boatOffset.y };
+  const scale = pixelsPerKnot(zoomLevel);
+
+  function toCanvas(e: PointerEvent<HTMLCanvasElement>): Vector2D {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
 
-  // Helper function to get the midpoint between two touch points
-  function getTouchMidpoint(
-    touch1: React.Touch,
-    touch2: React.Touch,
-    canvas: HTMLCanvasElement
-  ): { x: number; y: number } {
-    const rect = canvas.getBoundingClientRect();
-    return {
-      x: (touch1.clientX + touch2.clientX) / 2 - rect.left,
-      y: (touch1.clientY + touch2.clientY) / 2 - rect.top,
-    };
-  }
-
-  function calculateVectorPositions() {
-    const boatFrontOffset = 40 * zoomLevel;
-    const boatFrontVector = polarToCartesian(boatFrontOffset, boatDirection);
-    const boatFrontX = boatX + boatFrontVector.x;
-    const boatFrontY = boatY + boatFrontVector.y;
-
-    const inducedVector = polarToCartesian(boatSpeed * scale, boatDirection);
-    const inducedStartX = boatFrontX + inducedVector.x;
-    const inducedStartY = boatFrontY + inducedVector.y;
-
-    const trueWindVector = polarToCartesian(
-      trueWindSpeed * scale,
-      trueWindAngle
-    );
-    const trueWindTailX = boatFrontX + trueWindVector.x;
-    const trueWindTailY = boatFrontY + trueWindVector.y;
-
-    return {
-      boatFrontX,
-      boatFrontY,
-      inducedStartX,
-      inducedStartY,
-      trueWindTailX,
-      trueWindTailY,
-    };
-  }
-
-  function handlePointerDown(clientX: number, clientY: number): boolean {
-    const canvas = canvasRef.current;
-    if (!canvas) return false;
-
-    const rect = canvas.getBoundingClientRect();
-    const pointerX = clientX - rect.left;
-    const pointerY = clientY - rect.top;
-
-    const positions = calculateVectorPositions();
-
-    // Check if clicking on true wind arrow tail (drag handle) - highest priority
-    if (
-      distance(
-        pointerX,
-        pointerY,
-        positions.trueWindTailX,
-        positions.trueWindTailY
-      ) < 20
-    ) {
-      setDragState({
-        isDragging: true,
-        dragType: "trueWind",
-        startX: pointerX,
-        startY: pointerY,
-        coupledRatio: trueWindSpeed > 0 ? boatSpeed / trueWindSpeed : 0,
-      });
-      return true;
-    }
-
-    // Check if clicking on induced wind arrow start (drag handle - the end away from boat)
-    if (
-      distance(
-        pointerX,
-        pointerY,
-        positions.inducedStartX,
-        positions.inducedStartY
-      ) < 20
-    ) {
-      setDragState({
-        isDragging: true,
-        dragType: "inducedWind",
-        startX: pointerX,
-        startY: pointerY,
-        startBoatDirection: boatDirection,
-        startBoatSpeed: boatSpeed,
-        hasReachedZero: false,
-      });
-      return true;
-    }
-
-    // If not clicking on any handle, treat it as dragging the boat
-    // This allows clicking anywhere on the canvas to drag the boat
-    setDragState({
-      isDragging: true,
-      dragType: "boat",
-      startX: pointerX,
-      startY: pointerY,
-      startBoatOffsetX: boatX - centerX,
-      startBoatOffsetY: boatY - centerY,
+  function hitHandle(point: Vector2D): DragTarget | null {
+    if (isSimulating) return null;
+    const endpoints = calculateVectorEndpoints({
+      boatX: boat.x,
+      boatY: boat.y,
+      trueWindSpeed,
+      trueWindAngle,
+      boatSpeed,
+      boatDirection,
+      zoomLevel,
     });
-    return true;
+    const near = (p: Vector2D) =>
+      distance(point.x, point.y, p.x, p.y) < CANVAS_CONFIG.hitRadius;
+    if (near(endpoints.trueWindTail)) return "trueWind";
+    if (near(endpoints.inducedStart)) return "inducedWind";
+    return null;
   }
 
-  function handleMouseDown(e: React.MouseEvent<HTMLCanvasElement>) {
-    handlePointerDown(e.clientX, e.clientY);
+  function endDrag() {
+    dragRef.current = null;
+    setDragTarget(null);
   }
 
-  function handleTouchStart(e: React.TouchEvent<HTMLCanvasElement>) {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+  function startPinch() {
+    const [a, b] = [...pointersRef.current.values()];
+    const initialDistance = distance(a.x, a.y, b.x, b.y);
+    endDrag();
+    pinchRef.current =
+      initialDistance > 0
+        ? {
+            initialDistance,
+            initialZoom: zoomLevel,
+            lastMidpoint: midpoint(a, b),
+          }
+        : null;
+  }
 
-    // Two-finger pinch gesture
-    if (e.touches.length === 2) {
-      e.preventDefault(); // Prevent default zoom behavior
-      const touch1 = e.touches[0];
-      const touch2 = e.touches[1];
-      const initialDistance = getTouchDistance(touch1, touch2);
-      const midpoint = getTouchMidpoint(touch1, touch2, canvas);
+  function updatePinch(pinch: PinchSession) {
+    const [a, b] = [...pointersRef.current.values()];
+    const mid = midpoint(a, b);
+    const ratio = distance(a.x, a.y, b.x, b.y) / pinch.initialDistance;
+    setZoomLevel(
+      clamp(pinch.initialZoom * ratio, ZOOM_LIMITS.min, ZOOM_LIMITS.max)
+    );
+    const dx = mid.x - pinch.lastMidpoint.x;
+    const dy = mid.y - pinch.lastMidpoint.y;
+    setBoatOffset((prev) => ({ x: prev.x + dx, y: prev.y + dy }));
+    pinch.lastMidpoint = mid;
+  }
 
-      setPinchState({
-        isPinching: true,
-        initialDistance,
-        initialZoom: zoomLevel,
-        lastPanX: midpoint.x,
-        lastPanY: midpoint.y,
-      });
-
-      // Cancel any ongoing drag
-      setDragState({
-        isDragging: false,
-        dragType: null,
-        startX: 0,
-        startY: 0,
-      });
-    } else if (e.touches.length === 1) {
-      // Single touch - handle arrow dragging or canvas panning
-      const touch = e.touches[0];
-      const hitHandle = handlePointerDown(touch.clientX, touch.clientY);
-      // Only prevent default if we hit a drag handle
-      if (hitHandle) {
-        e.preventDefault();
-      }
+  function dragTrueWind(point: Vector2D, session: DragSession) {
+    const bow = calculateBow(boat.x, boat.y, boatDirection, zoomLevel);
+    const polar = cartesianToPolar(point.x - bow.x, point.y - bow.y);
+    const speed = clamp(
+      polar.speed / scale,
+      WIND_LIMITS.minSpeed,
+      WIND_LIMITS.maxSpeed
+    );
+    setTrueWindSpeed(speed);
+    setTrueWindAngle(polar.angle);
+    if (coupledMode) {
+      setBoatSpeed(
+        clamp(
+          speed * session.coupledRatio,
+          BOAT_LIMITS.minSpeed,
+          BOAT_LIMITS.maxSpeed
+        )
+      );
     }
   }
 
-  function handlePointerMove(clientX: number, clientY: number) {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+  function dragInducedWind(point: Vector2D, session: DragSession) {
+    const bow = calculateBow(boat.x, boat.y, boatDirection, zoomLevel);
+    const polar = cartesianToPolar(point.x - bow.x, point.y - bow.y);
+    let speed = clamp(
+      polar.speed / scale,
+      BOAT_LIMITS.minSpeed,
+      BOAT_LIMITS.maxSpeed
+    );
 
-    const rect = canvas.getBoundingClientRect();
-    const pointerX = clientX - rect.left;
-    const pointerY = clientY - rect.top;
+    // Once speed hits zero during a drag it stays there (no bounce through the boat)
+    if (session.hasReachedZero || speed < BOAT_LIMITS.zeroThreshold) {
+      session.hasReachedZero = true;
+      speed = 0;
+    }
+    setBoatSpeed(speed);
 
-    // Check if hovering over any drag handle (only when not dragging)
-    if (!dragState.isDragging) {
-      const positions = calculateVectorPositions();
+    // Below this speed only the length changes, so the boat does not flip
+    if (speed >= BOAT_LIMITS.minSpeedForHeadingChange) {
+      setBoatDirection(normalizeAngle(polar.angle));
+    }
+  }
 
-      // Check if hovering over any drag handle
-      const hoveringTrueWind =
-        distance(
-          pointerX,
-          pointerY,
-          positions.trueWindTailX,
-          positions.trueWindTailY
-        ) < 20;
-      const hoveringInducedWind =
-        distance(
-          pointerX,
-          pointerY,
-          positions.inducedStartX,
-          positions.inducedStartY
-        ) < 20;
+  function dragBoat(point: Vector2D, session: DragSession) {
+    setBoatOffset({
+      x: session.startOffset.x + point.x - session.start.x,
+      y: session.startOffset.y + point.y - session.start.y,
+    });
+  }
 
-      // Always show grab cursor since we can drag from anywhere
-      // (handles take priority and will show grab cursor too)
-      setIsHoveringHandle(hoveringTrueWind || hoveringInducedWind || true);
+  function onPointerDown(e: PointerEvent<HTMLCanvasElement>) {
+    const point = toCanvas(e);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    pointersRef.current.set(e.pointerId, point);
+
+    if (pointersRef.current.size === 2) {
+      startPinch();
+      return;
+    }
+    if (pointersRef.current.size > 2) return;
+
+    const target = hitHandle(point) ?? "boat";
+    dragRef.current = {
+      target,
+      start: point,
+      startOffset: boatOffset,
+      coupledRatio: trueWindSpeed > 0 ? boatSpeed / trueWindSpeed : 0,
+      hasReachedZero: false,
+      moved: false,
+    };
+    setDragTarget(target);
+  }
+
+  function onPointerMove(e: PointerEvent<HTMLCanvasElement>) {
+    const point = toCanvas(e);
+    if (pointersRef.current.has(e.pointerId)) {
+      pointersRef.current.set(e.pointerId, point);
+    }
+
+    const pinch = pinchRef.current;
+    if (pinch && pointersRef.current.size === 2) {
+      updatePinch(pinch);
       return;
     }
 
-    // Only update if pointer has moved at least 2 pixels from start
-    const distFromStart = distance(
-      pointerX,
-      pointerY,
-      dragState.startX,
-      dragState.startY
-    );
-    if (distFromStart < 2) return;
-
-    if (dragState.dragType === "trueWind") {
-      // When dragging true wind tail, calculate the vector
-      const positions = calculateVectorPositions();
-
-      // True wind vector is from boat front to pointer (tail)
-      const trueWindX = pointerX - positions.boatFrontX;
-      const trueWindY = pointerY - positions.boatFrontY;
-      const { speed: newTrueSpeed, angle: newTrueAngle } = cartesianToPolar(
-        trueWindX,
-        trueWindY
-      );
-      const clampedSpeed = Math.max(0.1, Math.min(30, newTrueSpeed / scale));
-
-      setTrueWindSpeed(clampedSpeed);
-      setTrueWindAngle(newTrueAngle);
-
-      if (coupledMode && dragState.coupledRatio !== undefined) {
-        const newBoatSpeed = Math.max(
-          0,
-          Math.min(30, clampedSpeed * dragState.coupledRatio)
-        );
-        setBoatSpeed(newBoatSpeed);
-      }
-    } else if (dragState.dragType === "inducedWind") {
-      // When dragging induced wind start (the draggable end away from boat)
-      const boatFrontOffset = 40 * zoomLevel;
-      const boatFrontVector = polarToCartesian(boatFrontOffset, boatDirection);
-      const boatFrontX = boatX + boatFrontVector.x;
-      const boatFrontY = boatY + boatFrontVector.y;
-
-      // Vector from boat front to pointer (start/drag point)
-      const dx = pointerX - boatFrontX;
-      const dy = pointerY - boatFrontY;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-
-      // The arrow length (from pointer to boat front) represents the boat speed
-      let newSpeed = Math.max(0, Math.min(30, dist / scale));
-
-      // Once speed reaches zero during a drag, keep it at zero
-      // This prevents the speed from bouncing back when dragging through the boat
-      if (dragState.hasReachedZero) {
-        newSpeed = 0;
-      } else if (newSpeed === 0) {
-        // Mark that we've reached zero during this drag
-        setDragState((prev) => ({ ...prev, hasReachedZero: true }));
-      }
-
-      setBoatSpeed(newSpeed);
-
-      // Only update boat direction if the speed is >= 3 knots
-      // Below 3 knots, dragging only affects the arrow length (speed), not direction
-      // This prevents the boat from flipping and allows smooth reduction to zero
-      if (newSpeed >= 3) {
-        // Calculate the angle from boat front to pointer
-        const { angle: arrowAngle } = cartesianToPolar(dx, dy);
-        setBoatDirection(normalizeAngle(arrowAngle));
-      }
-      // If speed < 3 knots, we keep the current boat direction
-    } else if (dragState.dragType === "boat") {
-      // When dragging the boat, move it by the delta from the start position
-      const deltaX = pointerX - dragState.startX;
-      const deltaY = pointerY - dragState.startY;
-
-      const newOffsetX = (dragState.startBoatOffsetX ?? 0) + deltaX;
-      const newOffsetY = (dragState.startBoatOffsetY ?? 0) + deltaY;
-
-      setBoatOffsetX(newOffsetX);
-      setBoatOffsetY(newOffsetY);
-    }
-  }
-
-  function handleMouseMove(e: React.MouseEvent<HTMLCanvasElement>) {
-    handlePointerMove(e.clientX, e.clientY);
-  }
-
-  function handleTouchMove(e: React.TouchEvent<HTMLCanvasElement>) {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    // Two-finger pinch gesture
-    if (e.touches.length === 2 && pinchState.isPinching) {
-      e.preventDefault(); // Prevent default zoom behavior
-
-      const touch1 = e.touches[0];
-      const touch2 = e.touches[1];
-      const currentDistance = getTouchDistance(touch1, touch2);
-      const midpoint = getTouchMidpoint(touch1, touch2, canvas);
-
-      // Calculate zoom factor based on distance change
-      const scale = currentDistance / pinchState.initialDistance;
-      const newZoom = Math.max(
-        0.5,
-        Math.min(3, pinchState.initialZoom * scale)
-      );
-      setZoomLevel(newZoom);
-
-      // Calculate pan based on midpoint movement
-      if (
-        pinchState.lastPanX !== undefined &&
-        pinchState.lastPanY !== undefined
-      ) {
-        const deltaX = midpoint.x - pinchState.lastPanX;
-        const deltaY = midpoint.y - pinchState.lastPanY;
-
-        setBoatOffsetX((prev) => prev + deltaX);
-        setBoatOffsetY((prev) => prev + deltaY);
-
-        setPinchState((prev) => ({
-          ...prev,
-          lastPanX: midpoint.x,
-          lastPanY: midpoint.y,
-        }));
-      }
-    } else if (e.touches.length === 1 && dragState.isDragging) {
-      // Single touch drag - handle arrow dragging or canvas panning
-      e.preventDefault();
-      const touch = e.touches[0];
-      handlePointerMove(touch.clientX, touch.clientY);
-    }
-  }
-
-  function handlePointerUp() {
-    setDragState({
-      isDragging: false,
-      dragType: null,
-      startX: 0,
-      startY: 0,
-    });
-  }
-
-  function handleMouseUp() {
-    handlePointerUp();
-  }
-
-  function handleTouchEnd(e: React.TouchEvent<HTMLCanvasElement>) {
-    // Reset pinch state when fingers are lifted
-    if (pinchState.isPinching && e.touches.length < 2) {
-      setPinchState({
-        isPinching: false,
-        initialDistance: 0,
-        initialZoom: 1,
-      });
-      e.preventDefault();
+    const session = dragRef.current;
+    if (!session) {
+      setIsOverHandle(hitHandle(point) !== null);
+      return;
     }
 
-    // Only prevent default if we were dragging
-    if (dragState.isDragging) {
-      e.preventDefault();
-    }
+    const moved = distance(point.x, point.y, session.start.x, session.start.y);
+    if (!session.moved && moved < CANVAS_CONFIG.dragThreshold) return;
+    session.moved = true;
 
-    // If all touches are gone, reset drag state
-    if (e.touches.length === 0) {
-      handlePointerUp();
-    }
+    if (session.target === "trueWind") dragTrueWind(point, session);
+    else if (session.target === "inducedWind") dragInducedWind(point, session);
+    else dragBoat(point, session);
   }
 
-  function handleMouseLeave() {
-    handlePointerUp();
-    setIsHoveringHandle(false);
+  function onPointerUp(e: PointerEvent<HTMLCanvasElement>) {
+    const point = toCanvas(e);
+    const session = dragRef.current;
+    pointersRef.current.delete(e.pointerId);
+
+    if (pinchRef.current) {
+      if (pointersRef.current.size < 2) pinchRef.current = null;
+      if (pointersRef.current.size === 0) endDrag();
+      return;
+    }
+
+    const isClick =
+      session !== null &&
+      distance(point.x, point.y, session.start.x, session.start.y) <
+        CANVAS_CONFIG.clickTolerance;
+    endDrag();
+    if (isClick && isSimulating) togglePause();
   }
+
+  function onPointerCancel(e: PointerEvent<HTMLCanvasElement>) {
+    pointersRef.current.delete(e.pointerId);
+    pinchRef.current = null;
+    endDrag();
+  }
+
+  function onPointerLeave() {
+    setIsOverHandle(false);
+  }
+
+  const cursor: CanvasCursor = dragTarget
+    ? "grabbing"
+    : isOverHandle
+      ? "grab"
+      : "move";
 
   return {
-    dragState,
-    isHoveringHandle,
-    handleMouseDown,
-    handleMouseMove,
-    handleMouseUp,
-    handleMouseLeave,
-    handleTouchStart,
-    handleTouchMove,
-    handleTouchEnd,
+    dragTarget,
+    cursor,
+    handlers: {
+      onPointerDown,
+      onPointerMove,
+      onPointerUp,
+      onPointerCancel,
+      onPointerLeave,
+    },
   };
 }

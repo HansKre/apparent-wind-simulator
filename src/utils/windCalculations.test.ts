@@ -1,9 +1,12 @@
 import { describe, expect, test } from "vitest";
 import {
+  apparentWindVector,
   cartesianToPolar,
+  formatAngle,
   getPointOfSail,
   normalizeAngle,
   polarToCartesian,
+  signedAngleDiff,
 } from "./windCalculations";
 
 describe("Wind Calculations", () => {
@@ -262,5 +265,38 @@ describe("Wind Calculations", () => {
       expect(getPointOfSail(160).label).toBe("Running / Vor dem Wind");
       expect(getPointOfSail(180).label).toBe("Running / Vor dem Wind");
     });
+  });
+});
+
+describe("signedAngleDiff", () => {
+  test.each([
+    [0, 10, 10],
+    [10, 0, -10],
+    [350, 10, 20],
+    [10, 350, -20],
+    [0, 180, 180],
+    [-720, 90, 90],
+  ])("from %d to %d is %d", (from, to, expected) => {
+    expect(signedAngleDiff(from, to)).toBeCloseTo(expected, 10);
+  });
+});
+
+describe("apparentWindVector", () => {
+  test("adds true and induced wind vectors", () => {
+    const result = apparentWindVector(10, 0, 6, 0);
+    expect(result.speed).toBeCloseTo(16, 5);
+    expect(result.angle).toBeCloseTo(0, 5);
+  });
+
+  test("opposite vectors subtract", () => {
+    expect(apparentWindVector(10, 0, 6, 180).speed).toBeCloseTo(4, 5);
+  });
+});
+
+describe("formatAngle", () => {
+  test("rounds before normalizing", () => {
+    expect(formatAngle(359.6)).toBe("0");
+    expect(formatAngle(-0.4)).toBe("0");
+    expect(formatAngle(45.5)).toBe("46");
   });
 });

@@ -1,29 +1,28 @@
 # ⛵ Apparent Wind Simulator
 
-An interactive web application for visualizing and calculating apparent wind in sailing. Drag arrows to see real-time wind vector calculations!
-
-![Apparent Wind Simulator](design.png)
+An interactive web app that visualizes the sailing wind triangle. Drag the true wind and boat speed vectors and watch the apparent wind update in real time, or simulate gusts and lulls.
 
 ## 🚀 Quick Start
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 Open [http://localhost:5173](http://localhost:5173) in your browser.
 
 ## ✨ Features
 
-- 🎯 **Interactive Drag Controls** - Adjust wind speed and direction by dragging arrow endpoints
-- 📐 **Real-time Physics** - Accurate apparent wind calculations using sailing formulas
-- 🎨 **Beautiful UI** - Modern glassmorphism design with ocean gradient
-- 📱 **Fully Responsive** - Works on desktop, tablet, and mobile
-- 🔄 **Live Visual Feedback** - Angle arcs and glow effects during interaction
+- 🎯 **Drag controls**: drag the TWS and IWS handles to change speed and direction; drag anywhere else to move the boat
+- 🤏 **Touch**: one finger drags, two fingers pinch-zoom and pan
+- 📐 **Real-time physics**: apparent wind speed and angle from vector addition
+- 🌬️ **Gust & lull simulation**: configurable timing, optional auto head-up/bear-away to keep 45° AWA
+- ⏸️ **Pause and slow motion**: click the canvas to pause, toggle 0.5× speed
+- 🔗 **Coupled mode**: dragging TWS scales the boat speed proportionally
+- 💾 **Persistent settings**: coupling, auto head-up and timing are saved in localStorage
+- 📱 **Responsive**: sidebar on desktop, modal on mobile
 
 ## 🧮 How It Works
-
-The simulator implements standard sailing wind triangle formulas:
 
 **Apparent Wind Speed (AWS)**
 
@@ -45,42 +44,34 @@ Where:
 
 ## 🎮 Usage
 
-1. **Blue Arrow** - True wind (drag to adjust speed and direction)
-2. **Green Arrow** - Induced wind from boat movement (drag to adjust boat speed and heading)
-3. **Red Arrow** - Apparent wind (calculated automatically)
-
-Watch the data panels update in real-time as you drag!
+1. **Blue arrow**: true wind (TWS)
+2. **Green arrow**: induced wind from boat movement (IWS)
+3. **Red dashed arrow**: apparent wind (AWS), calculated
 
 ## 🛠️ Tech Stack
 
-- React 18 + TypeScript
+- React 19 + TypeScript
+- Jotai (state)
 - Vite 6
 - Tailwind CSS 3
 - HTML5 Canvas
+- Vitest + Testing Library
+
+## 🧪 Scripts
+
+| Command             | Purpose                |
+| ------------------- | ---------------------- |
+| `pnpm dev`          | Dev server             |
+| `pnpm build`        | Type-check and build   |
+| `pnpm test:run`     | Run unit tests once    |
+| `pnpm lint`         | ESLint (zero warnings) |
+| `pnpm typecheck`    | TypeScript only        |
+| `pnpm format:check` | Prettier check         |
 
 ## 📚 Documentation
 
-See [CLAUDE.md](CLAUDE.md) for detailed documentation including:
-
-- Architecture overview
-- Component details
-- Mathematical formulas explained
-- Development notes
-- Future enhancements
-
-## 🧪 Testing
-
-Tested with Playwright to ensure:
-
-- ✅ Accurate calculations
-- ✅ Smooth interactions
-- ✅ Responsive design
-- ✅ Cross-browser compatibility
+See [CLAUDE.md](CLAUDE.md) for architecture and development notes.
 
 ## 📄 License
 
-Open source - free for educational use.
-
----
-
-**Happy Sailing!** 🌊⛵
+Open source, free for educational use.
