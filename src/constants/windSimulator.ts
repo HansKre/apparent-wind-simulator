@@ -52,6 +52,7 @@ export const ZOOM_LIMITS = {
   max: 3,
   step: 0.25,
   default: 1,
+  compactDefault: 0.75,
 } as const;
 
 export const NO_GO_ANGLE = 45;
@@ -81,3 +82,6 @@ export const WIND_EVENT_SPEED_LIMITS = {
 export const BOAT_SPEED_RESPONSE = 0.4;
 
 export const DESKTOP_MEDIA_QUERY = "(min-width: 1024px)";
+
+/** Screens too narrow for the default wind vectors at 100% zoom. */
+export const COMPACT_MEDIA_QUERY = "(max-width: 479px)";

@@ -1,5 +1,6 @@
 import { atom } from "jotai";
-import { DEFAULT_WIND_STATE, ZOOM_LIMITS } from "../constants/windSimulator";
+import { DEFAULT_WIND_STATE } from "../constants/windSimulator";
+import { defaultZoom } from "../utils/defaultZoom";
 import { apparentWindVector, Vector2D } from "../utils/windCalculations";
 
 export const trueWindSpeedAtom = atom<number>(DEFAULT_WIND_STATE.trueWindSpeed);
@@ -10,7 +11,7 @@ export const boatDirectionAtom = atom<number>(DEFAULT_WIND_STATE.boatDirection);
 /** Boat position relative to the canvas center, in pixels */
 export const boatOffsetAtom = atom<Vector2D>({ x: 0, y: 0 });
 
-export const zoomLevelAtom = atom<number>(ZOOM_LIMITS.default);
+export const zoomLevelAtom = atom<number>(defaultZoom());
 
 export const apparentWindAtom = atom((get) =>
   apparentWindVector(

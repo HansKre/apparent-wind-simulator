@@ -5,6 +5,7 @@ import {
   WIND_LIMITS,
   ZOOM_LIMITS,
 } from "../constants/windSimulator";
+import { defaultZoom } from "../utils/defaultZoom";
 import { DEFAULT_SIMULATION_CONFIG } from "../utils/simulationConfig";
 import { getSimulationFrame } from "../utils/simulationTimeline";
 import {
@@ -169,7 +170,7 @@ export const changeZoomAtom = atom(null, (get, set, direction: 1 | -1) => {
 });
 
 export const resetZoomAtom = atom(null, (_get, set) => {
-  set(zoomLevelAtom, ZOOM_LIMITS.default);
+  set(zoomLevelAtom, defaultZoom());
 });
 
 /** Cancels any simulation and restores every value to its default. */
@@ -180,7 +181,7 @@ export const resetAllAtom = atom(null, (_get, set) => {
   set(boatSpeedAtom, DEFAULT_WIND_STATE.boatSpeed);
   set(boatDirectionAtom, DEFAULT_WIND_STATE.boatDirection);
   set(boatOffsetAtom, { x: 0, y: 0 });
-  set(zoomLevelAtom, ZOOM_LIMITS.default);
+  set(zoomLevelAtom, defaultZoom());
   set(gustSpeedAtom, DEFAULT_SETTINGS.gustSpeed);
   set(lullSpeedAtom, DEFAULT_SETTINGS.lullSpeed);
   set(autoHeadUpGustAtom, DEFAULT_SETTINGS.autoHeadUpGust);

@@ -25,7 +25,7 @@ React 19, TypeScript 7 (`tsc`; `typescript` is aliased to `@typescript/typescrip
 
 - TWS 12 kt at 90° (from the right), boat speed 6 kt heading 0° (up)
 - Resulting AWS ≈ 13.4 kt, AWA ≈ 63°
-- Coupled mode off, auto head-up on for gust and lull, gust 10 kt, lull 5 kt, zoom 100%
+- Coupled mode off, auto head-up on for gust and lull, gust 10 kt, lull 5 kt, zoom 100% (75% below 480 px width)
 
 ## Project Structure
 
