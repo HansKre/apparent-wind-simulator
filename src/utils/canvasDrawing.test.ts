@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  clampIntoBounds,
   isPositionCollisionFree,
   rotatedBoxSize,
   segmentIntersectsBox,
@@ -32,6 +33,40 @@ describe("Collision Avoidance Engine", () => {
     expect(at(320, 310)).toBe(false);
     expect(at(500, 500)).toBe(false);
     expect(at(200, 100)).toBe(true);
+  });
+
+  test("isPositionCollisionFree rejects labels outside the canvas bounds", () => {
+    const obstacles = {
+      arrows: [],
+      labels: [],
+      bounds: { minX: 0, maxX: 400, minY: 0, maxY: 300 },
+    };
+    const size = { width: 60, height: 30 };
+    const at = (x: number, y: number) =>
+      isPositionCollisionFree({ x, y, ...size }, 8, obstacles);
+
+    expect(at(200, 150)).toBe(true);
+    expect(at(370, 150)).toBe(false);
+    expect(at(200, 10)).toBe(false);
+  });
+
+  test("clampIntoBounds keeps a box inside the bounds", () => {
+    const bounds = { minX: 0, maxX: 400, minY: 0, maxY: 300 };
+    const size = { width: 100, height: 40 };
+    expect(clampIntoBounds({ x: 380, y: 10 }, size, bounds)).toEqual({
+      x: 350,
+      y: 20,
+    });
+    expect(clampIntoBounds({ x: 200, y: 150 }, size, bounds)).toEqual({
+      x: 200,
+      y: 150,
+    });
+  });
+
+  test("clampIntoBounds centers a box that is too large", () => {
+    const bounds = { minX: 0, maxX: 80, minY: 0, maxY: 300 };
+    const size = { width: 100, height: 40 };
+    expect(clampIntoBounds({ x: 70, y: 150 }, size, bounds).x).toBe(40);
   });
 });
 

@@ -32,6 +32,8 @@ export const CANVAS_CONFIG = {
   boatImageHeight: 80,
   clickTolerance: 5,
   dragThreshold: 2,
+  /** Height of the button rows drawn over the canvas top and bottom */
+  overlayInset: 72,
 } as const;
 
 export const WIND_LIMITS = {

@@ -15,6 +15,7 @@ import {
   NO_GO_ANGLE,
 } from "../constants/windSimulator";
 import {
+  clamp,
   degToRad,
   normalizeAngle,
   polarToCartesian,
@@ -46,6 +47,8 @@ export type Obstacles = {
   arrows: ArrowSegment[];
   labels: LabelPosition[];
   boatBox?: BoundingBox;
+  /** Visible canvas area labels must stay inside */
+  bounds?: BoundingBox;
 };
 
 const QUARTER_TURN = Math.PI / 2;
@@ -203,8 +206,38 @@ function labelBox(label: LabelPosition, padding: number): BoundingBox {
   };
 }
 
+function clampAxis(value: number, min: number, max: number, length: number) {
+  if (length > max - min) return (min + max) / 2;
+  return clamp(value, min + length / 2, max - length / 2);
+}
+
 /**
- * Checks if a candidate label is free from collisions with arrows, labels and the boat
+ * Moves a centered box of `size` so it lies inside `bounds`, or centers it
+ * where it is too large to fit.
+ */
+export function clampIntoBounds(
+  point: Vector2D,
+  size: { width: number; height: number },
+  bounds: BoundingBox
+): Vector2D {
+  return {
+    x: clampAxis(point.x, bounds.minX, bounds.maxX, size.width),
+    y: clampAxis(point.y, bounds.minY, bounds.maxY, size.height),
+  };
+}
+
+function isInside(inner: BoundingBox, outer: BoundingBox): boolean {
+  return (
+    inner.minX >= outer.minX &&
+    inner.maxX <= outer.maxX &&
+    inner.minY >= outer.minY &&
+    inner.maxY <= outer.maxY
+  );
+}
+
+/**
+ * Checks if a candidate label is free from collisions with arrows, labels and
+ * the boat, and lies inside the canvas bounds
  */
 export function isPositionCollisionFree(
   candidate: LabelPosition,
@@ -220,6 +253,9 @@ export function isPositionCollisionFree(
     return false;
   }
   if (obstacles.boatBox && boxesOverlap(box, obstacles.boatBox)) {
+    return false;
+  }
+  if (obstacles.bounds && !isInside(box, obstacles.bounds)) {
     return false;
   }
   return true;
@@ -528,9 +564,15 @@ function findAngleLabelPosition(
       obstacles
     )
   );
-  return free
-    ? free.point
-    : offsetPoint(origin, radius + ANGLE_ARC.fallbackGap, bisector);
+  if (free) return free.point;
+  const fallback = offsetPoint(
+    origin,
+    radius + ANGLE_ARC.fallbackGap,
+    bisector
+  );
+  return obstacles.bounds
+    ? clampIntoBounds(fallback, size, obstacles.bounds)
+    : fallback;
 }
 
 function drawAngleLabel(

@@ -88,6 +88,12 @@ export function renderScene(ctx: CanvasRenderingContext2D, scene: SceneState) {
     arrows: buildArrowSegments(endpoints),
     labels: [],
     boatBox: buildBoatBox(scene.boat, scene.zoomLevel),
+    bounds: {
+      minX: 0,
+      maxX: scene.width,
+      minY: CANVAS_CONFIG.overlayInset,
+      maxY: scene.height - CANVAS_CONFIG.overlayInset,
+    },
   };
   const addLabel = (label: ReturnType<typeof drawArrow>) => {
     if (label) obstacles.labels.push(label);
