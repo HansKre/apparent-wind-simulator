@@ -20,7 +20,7 @@ export function WindSimulator() {
 
   return (
     <div
-      className="w-full h-full flex flex-col lg:flex-row gap-4 p-4 overflow-hidden"
+      className="flex-1 flex flex-col lg:flex-row gap-4 p-4 overflow-hidden"
       data-testid="wind-simulator"
     >
       <CanvasStage>
