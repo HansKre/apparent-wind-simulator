@@ -1,7 +1,7 @@
 export function Footer() {
   return (
     <footer
-      className="hidden md:block glass-dark border-t border-white/10 py-4"
+      className="hidden lg:block glass-dark border-t border-white/10 py-4"
       data-testid="app-footer"
     >
       <div className="container mx-auto px-4">
