@@ -59,7 +59,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`glass-dark rounded-2xl shadow-2xl w-full max-h-[80vh] overflow-y-auto focus:outline-hidden ${widthClassName}`}
+        className={`glass-dark rounded-2xl shadow-2xl w-full max-h-[80dvh] overflow-y-auto focus:outline-hidden ${widthClassName}`}
         onClick={(e) => e.stopPropagation()}
         data-testid={testId}
       >
